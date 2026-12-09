@@ -16,11 +16,20 @@ jobs:
       - name: Unzip source
         run: |
           set -euo pipefail
+
           test -f Archive.zip
           unzip -o Archive.zip
+
           test -f AntForestTrollFools/PortEntry.m
           test -f AntForestTrollFools/ImmortalizerCore.m
           test -f AntForestTrollFools/ImmortalizerAudioData.h
+
+          test -f AntForestTrollFools/truebackground/main.m
+          test -f AntForestTrollFools/truebackground/FloatingButtonWindow.m
+          test -f AntForestTrollFools/truebackground/FloatingButtonWindow.h
+          test -f AntForestTrollFools/truebackground/CustomToastView.m
+          test -f AntForestTrollFools/truebackground/CustomToastView.h
+
           test -f AFPSchedPort/AFPSchedPort.m
           test -f AIFishPort/AIFishPort.m
 
@@ -28,8 +37,11 @@ jobs:
         working-directory: AntForestTrollFools
         run: |
           set -euo pipefail
+
           mkdir -p build_out
+
           SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+
           xcrun --sdk iphoneos clang \
             -target arm64-apple-ios14.0 \
             -isysroot "$SDK" \
@@ -40,6 +52,9 @@ jobs:
             -include antforest/iOS15Compat.h \
             PortEntry.m \
             ImmortalizerCore.m \
+            truebackground/main.m \
+            truebackground/FloatingButtonWindow.m \
+            truebackground/CustomToastView.m \
             antforest/AntForestManager.m \
             antforest/AntForestEntryRunner.m \
             antforest/AntForestOrchardExtra.m \
@@ -77,6 +92,7 @@ jobs:
             -Iantforest/Headers/PSDJsBridge \
             -Iantforest/Headers/PSDJsBridge/Protocol \
             -Iantforest/DebugTool \
+            -Itruebackground \
             -framework Foundation \
             -framework UIKit \
             -framework QuartzCore \
@@ -88,7 +104,9 @@ jobs:
             2> build_out/cc_merged.log
 
           test -s build_out/AntForestPorti-merged.dylib
+
           file build_out/AntForestPorti-merged.dylib
+
           echo "Build completed: build_out/AntForestPorti-merged.dylib"
 
       - name: Upload dylib and compiler log
