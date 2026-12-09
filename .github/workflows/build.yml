@@ -14,7 +14,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Unzip source
-        run: unzip Archive.zip
+        run: |
+          unzip -o Archive.zip
+          ls -la
 
       - name: Setup Theos
         uses: Randomblock1/theos-action@v1
@@ -23,8 +25,14 @@ jobs:
 
       - name: Build dylib
         run: |
-          # 根据压缩包解压后的实际文件夹名称调整下面的路径
-          cd AntForestTrollFools
+          MAKEFILE_PATH=$(find . -name "Makefile" -maxdepth 4 | head -n 1)
+          if [ -z "$MAKEFILE_PATH" ]; then
+            echo "未找到 Makefile，请检查压缩包结构"
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$MAKEFILE_PATH")
+          echo "进入编译目录: $PROJECT_DIR"
+          cd "$PROJECT_DIR"
           make package FINALPACKAGE=1
 
       - name: Upload dylib
