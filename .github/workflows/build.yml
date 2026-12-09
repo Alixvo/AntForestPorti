@@ -1,0 +1,36 @@
+name: Build AntForestPorti
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Unzip source
+        run: unzip Archive.zip
+
+      - name: Setup Theos
+        uses: Randomblock1/theos-action@v1
+        with:
+          theos-sdks: 'https://github.com/theos/sdks'
+
+      - name: Build dylib
+        run: |
+          # 根据压缩包解压后的实际文件夹名称调整下面的路径
+          cd AntForestTrollFools
+          make package FINALPACKAGE=1
+
+      - name: Upload dylib
+        uses: actions/upload-artifact@v4
+        with:
+          name: AntForestPorti-dylib
+          path: |
+            **/*.dylib
+            **/*.deb
