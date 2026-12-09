@@ -1,120 +1,112 @@
 name: Build AntForestPorti
 
 on:
-  push:
-    branches: [ main ]
-  workflow_dispatch:
+push:
+branches: [ main ]
+workflow_dispatch:
 
 jobs:
-  build:
-    runs-on: macos-latest
+build:
+runs-on: macos-latest
 
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Unzip source
-        run: |
-          set -euo pipefail
-
-          test -f Archive.zip
-          unzip -o Archive.zip
-
-          test -f AntForestTrollFools/PortEntry.m
-          test -f AntForestTrollFools/ImmortalizerCore.m
-          test -f AntForestTrollFools/ImmortalizerAudioData.h
-
-          test -f AntForestTrollFools/truebackground/main.m
-          test -f AntForestTrollFools/truebackground/FloatingButtonWindow.m
-          test -f AntForestTrollFools/truebackground/FloatingButtonWindow.h
-          test -f AntForestTrollFools/truebackground/CustomToastView.m
-          test -f AntForestTrollFools/truebackground/CustomToastView.h
-
-          test -f AFPSchedPort/AFPSchedPort.m
-          test -f AIFishPort/AIFishPort.m
-
-      - name: Build single dylib
-        working-directory: AntForestTrollFools
-        run: |
-          set -euo pipefail
-
-          mkdir -p build_out
-
-          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
-
-          xcrun --sdk iphoneos clang \
-            -target arm64-apple-ios14.0 \
-            -isysroot "$SDK" \
-            -fobjc-arc \
-            -dynamiclib \
-            -Wl,-undefined,dynamic_lookup \
-            -DAFP_NO_DUMP \
-            -include antforest/iOS15Compat.h \
-            PortEntry.m \
-            ImmortalizerCore.m \
-            truebackground/main.m \
-            truebackground/FloatingButtonWindow.m \
-            truebackground/CustomToastView.m \
-            antforest/AntForestManager.m \
-            antforest/AntForestEntryRunner.m \
-            antforest/AntForestOrchardExtra.m \
-            antforest/AntForestOrchardDaily.m \
-            antforest/AntForestOrchardScratch.m \
-            antforest/AntForestManorDonation.m \
-            antforest/AntForestOceanExtra.m \
-            antforest/AntForestOceanAnswer.m \
-            antforest/AntForestFarmExtra.m \
-            antforest/AntForestGoldenBeanEgg.m \
-            antforest/AntForestFarmLottery.m \
-            antforest/AntForestFarmExtra2.m \
-            antforest/AntForestManorExtra.m \
-            antforest/AntForestGameExtra.m \
-            antforest/AntForestKitchenExtra.m \
-            antforest/AntForestManorExtra2.m \
-            antforest/AntForestOceanExtra2.m \
-            antforest/AntForestOceanExtra3.m \
-            antforest/AntForestOceanFish.m \
-            antforest/AntForestOceanStranger.m \
-            antforest/AntForestOceanFriendPool.m \
-            antforest/AntForestForestExtra.m \
-            antforest/AntForestForestExtra2.m \
-            antforest/AntForestForestExtra3.m \
-            antforest/AntForestForestExtra4.m \
-            antforest/iOS15Compat.m \
-            antforest/StepSimulator.m \
-            antforest/DebugTool/Tool.m \
-            antforest/DebugTool/UIView+Toast.m \
-            AFPSettingsUI.m \
-            ../AFPSchedPort/AFPSchedPort.m \
-            ../AIFishPort/AIFishPort.m \
-            -I. \
-            -Iantforest \
-            -Iantforest/Headers/PSDJsBridge \
-            -Iantforest/Headers/PSDJsBridge/Protocol \
-            -Iantforest/DebugTool \
-            -Itruebackground \
-            -framework Foundation \
-            -framework UIKit \
-            -framework QuartzCore \
-            -framework CoreGraphics \
-            -framework WebKit \
-            -framework AVFoundation \
-            -framework UserNotifications \
-            -o build_out/AntForestPorti-merged.dylib \
-            2> build_out/cc_merged.log
-
-          test -s build_out/AntForestPorti-merged.dylib
-
-          file build_out/AntForestPorti-merged.dylib
-
-          echo "Build completed: build_out/AntForestPorti-merged.dylib"
-
-      - name: Upload dylib and compiler log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: AntForestPorti-dylib
-          path: |
-            AntForestTrollFools/build_out/*.dylib
-            AntForestTrollFools/build_out/cc_merged.log
-          if-no-files-found: warn
+steps:
+  - name: Checkout
+    uses: actions/checkout@v4
+  - name: Unzip source
+    run: |
+      set -euo pipefail
+      test -f Archive.zip
+      unzip -o Archive.zip
+      echo "Checking source files..."
+      test -f AntForestTrollFools/PortEntry.m
+      test -f AntForestTrollFools/truebackground/main.m
+      test -f AntForestTrollFools/truebackground/FloatingButtonWindow.m
+      test -f AntForestTrollFools/truebackground/FloatingButtonWindow.h
+      test -f AntForestTrollFools/truebackground/PrivateHeaders.h
+      test -f AntForestTrollFools/truebackground/CustomToastView.m
+      test -f AntForestTrollFools/truebackground/CustomToastView.h
+      test -f AntForestTrollFools/antforest/AntForestManager.m
+      test -f AntForestTrollFools/AFPSettingsUI.m
+      test -f AFPSchedPort/AFPSchedPort.m
+      test -f AIFishPort/AIFishPort.m
+      echo "All required source files exist."
+  - name: Build single dylib
+    working-directory: AntForestTrollFools
+    run: |
+      set -euo pipefail
+      mkdir -p build_out
+      SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+      echo "Using iPhoneOS SDK: $SDK"
+      echo "Starting AntForestPorti compilation..."
+      xcrun --sdk iphoneos clang \
+        -target arm64-apple-ios14.0 \
+        -isysroot "$SDK" \
+        -fobjc-arc \
+        -dynamiclib \
+        -Wl,-undefined,dynamic_lookup \
+        -DAFP_NO_DUMP \
+        -include antforest/iOS15Compat.h \
+        PortEntry.m \
+        truebackground/main.m \
+        truebackground/FloatingButtonWindow.m \
+        truebackground/CustomToastView.m \
+        antforest/AntForestManager.m \
+        antforest/AntForestEntryRunner.m \
+        antforest/AntForestOrchardExtra.m \
+        antforest/AntForestOrchardDaily.m \
+        antforest/AntForestOrchardScratch.m \
+        antforest/AntForestManorDonation.m \
+        antforest/AntForestOceanExtra.m \
+        antforest/AntForestOceanAnswer.m \
+        antforest/AntForestFarmExtra.m \
+        antforest/AntForestGoldenBeanEgg.m \
+        antforest/AntForestFarmLottery.m \
+        antforest/AntForestFarmExtra2.m \
+        antforest/AntForestManorExtra.m \
+        antforest/AntForestGameExtra.m \
+        antforest/AntForestKitchenExtra.m \
+        antforest/AntForestManorExtra2.m \
+        antforest/AntForestOceanExtra2.m \
+        antforest/AntForestOceanExtra3.m \
+        antforest/AntForestOceanFish.m \
+        antforest/AntForestOceanStranger.m \
+        antforest/AntForestOceanFriendPool.m \
+        antforest/AntForestForestExtra.m \
+        antforest/AntForestForestExtra2.m \
+        antforest/AntForestForestExtra3.m \
+        antforest/AntForestForestExtra4.m \
+        antforest/iOS15Compat.m \
+        antforest/StepSimulator.m \
+        antforest/DebugTool/Tool.m \
+        antforest/DebugTool/UIView+Toast.m \
+        AFPSettingsUI.m \
+        ../AFPSchedPort/AFPSchedPort.m \
+        ../AIFishPort/AIFishPort.m \
+        -I. \
+        -Iantforest \
+        -Iantforest/Headers/PSDJsBridge \
+        -Iantforest/Headers/PSDJsBridge/Protocol \
+        -Iantforest/DebugTool \
+        -Itruebackground \
+        -framework Foundation \
+        -framework UIKit \
+        -framework QuartzCore \
+        -framework CoreGraphics \
+        -framework WebKit \
+        -framework AVFoundation \
+        -framework UserNotifications \
+        -o build_out/AntForestPorti-merged.dylib \
+        2> build_out/cc_merged.log
+      test -s build_out/AntForestPorti-merged.dylib
+      echo "Checking dylib architecture..."
+      file build_out/AntForestPorti-merged.dylib
+      echo "Build completed successfully."
+  - name: Upload dylib and compiler log
+    if: always()
+    uses: actions/upload-artifact@v4
+    with:
+      name: AntForestPorti-dylib
+      path: |
+        AntForestTrollFools/build_out/*.dylib
+        AntForestTrollFools/build_out/cc_merged.log
+      if-no-files-found: warn
