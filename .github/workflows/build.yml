@@ -14,6 +14,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # ==========================================
+      # 解压源码并检查必要文件
+      # ==========================================
       - name: Unzip source
         run: |
           set -euo pipefail
@@ -28,13 +31,20 @@ jobs:
           test -f AntForestTrollFools/truebackground/PrivateHeaders.h
           test -f AntForestTrollFools/truebackground/CustomToastView.m
           test -f AntForestTrollFools/truebackground/CustomToastView.h
+
           test -f AntForestTrollFools/antforest/AntForestManager.m
+          test -f AntForestTrollFools/antforest/AFMemoryGuard.h
+          test -f AntForestTrollFools/antforest/AFMemoryGuard.m
+
           test -f AntForestTrollFools/AFPSettingsUI.m
           test -f AFPSchedPort/AFPSchedPort.m
           test -f AIFishPort/AIFishPort.m
 
-          echo "All required source files exist."
+          echo "All required source files exist, including AFMemoryGuard.m."
 
+      # ==========================================
+      # 编译单一 dylib
+      # ==========================================
       - name: Build single dylib
         working-directory: AntForestTrollFools
         run: |
@@ -57,6 +67,7 @@ jobs:
             truebackground/FloatingButtonWindow.m \
             truebackground/CustomToastView.m \
             antforest/AntForestManager.m \
+            antforest/AFMemoryGuard.m \
             antforest/AntForestEntryRunner.m \
             antforest/AntForestOrchardExtra.m \
             antforest/AntForestOrchardDaily.m \
@@ -104,12 +115,55 @@ jobs:
             -o build_out/AntForestPorti-merged.dylib \
             2> build_out/cc_merged.log
 
-          test -s build_out/AntForestPorti-merged.dylib
-          file build_out/AntForestPorti-merged.dylib
+          DYLIB="build_out/AntForestPorti-merged.dylib"
 
+          test -s "$DYLIB"
+
+          file "$DYLIB"
+
+          # ======================================
+          # 检查 AFMemoryGuard 类是否真正编入
+          # ======================================
+
+          echo "Checking AFMemoryGuard class symbols..."
+
+          xcrun nm -g "$DYLIB" > build_out/nm_global_symbols.txt
+
+          # 检查 Objective-C 类符号
+          awk '$NF == "_OBJC_CLASS_$_AFMemoryGuard" && $2 != "U" { found=1 } END { exit !found }' \
+            build_out/nm_global_symbols.txt || {
+              echo "ERROR: AFMemoryGuard class is missing or undefined."
+              grep -F '_OBJC_CLASS_$_AFMemoryGuard' build_out/nm_global_symbols.txt || true
+              exit 1
+            }
+
+          # 检查 Objective-C 元类符号
+          awk '$NF == "_OBJC_METACLASS_$_AFMemoryGuard" && $2 != "U" { found=1 } END { exit !found }' \
+            build_out/nm_global_symbols.txt || {
+              echo "ERROR: AFMemoryGuard metaclass is missing or undefined."
+              grep -F '_OBJC_METACLASS_$_AFMemoryGuard' build_out/nm_global_symbols.txt || true
+              exit 1
+            }
+
+          # 检查是否还存在未解析的类符号
+          if xcrun nm -u "$DYLIB" | grep -Fq '_OBJC_CLASS_$_AFMemoryGuard'; then
+            echo "ERROR: AFMemoryGuard class remains an unresolved symbol."
+            exit 1
+          fi
+
+          # 检查是否还存在未解析的元类符号
+          if xcrun nm -u "$DYLIB" | grep -Fq '_OBJC_METACLASS_$_AFMemoryGuard'; then
+            echo "ERROR: AFMemoryGuard metaclass remains an unresolved symbol."
+            exit 1
+          fi
+
+          echo "AFMemoryGuard class-symbol verification passed."
           echo "Build completed successfully."
 
-      - name: Upload dylib and compiler log
+      # ==========================================
+      # 上传构建产物和检查日志
+      # ==========================================
+      - name: Upload dylib and compiler diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -117,4 +171,5 @@ jobs:
           path: |
             AntForestTrollFools/build_out/*.dylib
             AntForestTrollFools/build_out/cc_merged.log
+            AntForestTrollFools/build_out/nm_global_symbols.txt
           if-no-files-found: warn
