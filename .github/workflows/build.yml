@@ -1,4 +1,4 @@
-name: Build AntForestPorti
+name: Build AntForest 3.3.0
 
 'on':
   push:
@@ -11,165 +11,123 @@ jobs:
     runs-on: macos-latest
 
     steps:
-      - name: Checkout
+      # 1. 获取仓库源码
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      # ==========================================
-      # 解压源码并检查必要文件
-      # ==========================================
+      # 2. 检查并解压源码包
       - name: Unzip source
         run: |
           set -euo pipefail
 
-          test -f Archive.zip
-          unzip -o Archive.zip
+          test -f AntForest-3.3.0.zip
 
-          test -f AntForestTrollFools/PortEntry.m
-          test -f AntForestTrollFools/truebackground/main.m
-          test -f AntForestTrollFools/truebackground/FloatingButtonWindow.m
-          test -f AntForestTrollFools/truebackground/FloatingButtonWindow.h
-          test -f AntForestTrollFools/truebackground/PrivateHeaders.h
-          test -f AntForestTrollFools/truebackground/CustomToastView.m
-          test -f AntForestTrollFools/truebackground/CustomToastView.h
+          mkdir -p source
 
-          test -f AntForestTrollFools/antforest/AntForestManager.m
-          test -f AntForestTrollFools/antforest/AFMemoryGuard.h
-          test -f AntForestTrollFools/antforest/AFMemoryGuard.m
+          unzip -q -o AntForest-3.3.0.zip -d source
 
-          test -f AntForestTrollFools/AFPSettingsUI.m
-          test -f AFPSchedPort/AFPSchedPort.m
-          test -f AIFishPort/AIFishPort.m
+          test -d source/AntForestTrollFools-main
+          test -f source/AntForestTrollFools-main/Makefile
+          test -f source/AntForestTrollFools-main/PortEntry.m
 
-          echo "All required source files exist, including AFMemoryGuard.m."
+          echo "Source archive extracted successfully."
 
-      # ==========================================
-      # 编译单一 dylib
-      # ==========================================
-      - name: Build single dylib
-        working-directory: AntForestTrollFools
+      # 3. 检查 Xcode 和 iOS SDK
+      - name: Check build environment
         run: |
           set -euo pipefail
 
-          mkdir -p build_out
+          xcodebuild -version
+          xcode-select -p
 
           SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
 
-          xcrun --sdk iphoneos clang \
-            -target arm64-apple-ios14.0 \
-            -isysroot "$SDK" \
-            -fobjc-arc \
-            -dynamiclib \
-            -Wl,-undefined,dynamic_lookup \
-            -DAFP_NO_DUMP \
-            -include antforest/iOS15Compat.h \
-            PortEntry.m \
-            truebackground/main.m \
-            truebackground/FloatingButtonWindow.m \
-            truebackground/CustomToastView.m \
-            antforest/AntForestManager.m \
-            antforest/AFMemoryGuard.m \
-            antforest/AntForestEntryRunner.m \
-            antforest/AntForestOrchardExtra.m \
-            antforest/AntForestOrchardDaily.m \
-            antforest/AntForestOrchardScratch.m \
-            antforest/AntForestManorDonation.m \
-            antforest/AntForestOceanExtra.m \
-            antforest/AntForestOceanAnswer.m \
-            antforest/AntForestFarmExtra.m \
-            antforest/AntForestGoldenBeanEgg.m \
-            antforest/AntForestFarmLottery.m \
-            antforest/AntForestFarmExtra2.m \
-            antforest/AntForestManorExtra.m \
-            antforest/AntForestGameExtra.m \
-            antforest/AntForestKitchenExtra.m \
-            antforest/AntForestManorExtra2.m \
-            antforest/AntForestOceanExtra2.m \
-            antforest/AntForestOceanExtra3.m \
-            antforest/AntForestOceanFish.m \
-            antforest/AntForestOceanStranger.m \
-            antforest/AntForestOceanFriendPool.m \
-            antforest/AntForestForestExtra.m \
-            antforest/AntForestForestExtra2.m \
-            antforest/AntForestForestExtra3.m \
-            antforest/AntForestForestExtra4.m \
-            antforest/iOS15Compat.m \
-            antforest/StepSimulator.m \
-            antforest/DebugTool/Tool.m \
-            antforest/DebugTool/UIView+Toast.m \
-            AFPSettingsUI.m \
-            ../AFPSchedPort/AFPSchedPort.m \
-            ../AIFishPort/AIFishPort.m \
-            -I. \
-            -Iantforest \
-            -Iantforest/Headers/PSDJsBridge \
-            -Iantforest/Headers/PSDJsBridge/Protocol \
-            -Iantforest/DebugTool \
-            -Itruebackground \
-            -framework Foundation \
-            -framework UIKit \
-            -framework QuartzCore \
-            -framework CoreGraphics \
-            -framework WebKit \
-            -framework AVFoundation \
-            -framework UserNotifications \
-            -o build_out/AntForestPorti-merged.dylib \
-            2> build_out/cc_merged.log
+          test -d "$SDK"
 
-          DYLIB="build_out/AntForestPorti-merged.dylib"
+          echo "iOS SDK: $SDK"
 
-          test -s "$DYLIB"
+          xcrun --sdk iphoneos clang --version
 
-          file "$DYLIB"
+      # 4. 检查真后台源码
+      - name: Check true background files
+        working-directory: source/AntForestTrollFools-main
+        run: |
+          set -euo pipefail
 
-          # ======================================
-          # 检查 AFMemoryGuard 类是否真正编入
-          # ======================================
+          test -s truebackground/main.m
+          test -s truebackground/FloatingButtonWindow.m
+          test -s truebackground/FloatingButtonWindow.h
+          test -s truebackground/CustomToastView.m
+          test -s truebackground/CustomToastView.h
+          test -s truebackground/PrivateHeaders.h
 
-          echo "Checking AFMemoryGuard class symbols..."
+          grep -q 'truebackground/main.m' Makefile
+          grep -q 'truebackground/FloatingButtonWindow.m' Makefile
+          grep -q 'truebackground/CustomToastView.m' Makefile
 
-          xcrun nm -g "$DYLIB" > build_out/nm_global_symbols.txt
+          grep -q -- '-framework AVFoundation' Makefile
+          grep -q -- '-framework UserNotifications' Makefile
 
-          # 检查 Objective-C 类符号
-          awk '$NF == "_OBJC_CLASS_$_AFMemoryGuard" && $2 != "U" { found=1 } END { exit !found }' \
-            build_out/nm_global_symbols.txt || {
-              echo "ERROR: AFMemoryGuard class is missing or undefined."
-              grep -F '_OBJC_CLASS_$_AFMemoryGuard' build_out/nm_global_symbols.txt || true
-              exit 1
-            }
+          echo "True background source checks passed."
 
-          # 检查 Objective-C 元类符号
-          awk '$NF == "_OBJC_METACLASS_$_AFMemoryGuard" && $2 != "U" { found=1 } END { exit !found }' \
-            build_out/nm_global_symbols.txt || {
-              echo "ERROR: AFMemoryGuard metaclass is missing or undefined."
-              grep -F '_OBJC_METACLASS_$_AFMemoryGuard' build_out/nm_global_symbols.txt || true
-              exit 1
-            }
+      # 5. 清理旧编译产物
+      - name: Clean previous builds
+        working-directory: source/AntForestTrollFools-main
+        run: |
+          set -euo pipefail
 
-          # 检查是否还存在未解析的类符号
-          if xcrun nm -u "$DYLIB" | grep -Fq '_OBJC_CLASS_$_AFMemoryGuard'; then
-            echo "ERROR: AFMemoryGuard class remains an unresolved symbol."
-            exit 1
-          fi
+          make clean
 
-          # 检查是否还存在未解析的元类符号
-          if xcrun nm -u "$DYLIB" | grep -Fq '_OBJC_METACLASS_$_AFMemoryGuard'; then
-            echo "ERROR: AFMemoryGuard metaclass remains an unresolved symbol."
-            exit 1
-          fi
+      # 6. 执行源码测试
+      - name: Run source tests
+        working-directory: source/AntForestTrollFools-main
+        run: |
+          set -euo pipefail
 
-          echo "AFMemoryGuard class-symbol verification passed."
-          echo "Build completed successfully."
+          make test 2>&1 | tee test.log
 
-      # ==========================================
-      # 上传构建产物和检查日志
-      # ==========================================
-      - name: Upload dylib and compiler diagnostics
-        if: always()
+          echo "All source tests passed."
+
+      # 7. 编译 iOS 15 和 iOS 14 版本
+      - name: Build dylibs
+        working-directory: source/AntForestTrollFools-main
+        run: |
+          set -euo pipefail
+
+          make 2>&1 | tee build.log
+
+          test -s build/AntForestPort-v3.3.0.dylib
+          test -s build/AntForestPort-v3.3.0-iOS14.dylib
+
+          echo "Both dylibs were generated successfully."
+
+      # 8. 检查编译产物
+      - name: Verify dylibs
+        working-directory: source/AntForestTrollFools-main
+        run: |
+          set -euo pipefail
+
+          echo "===== iOS 15 DYLIB ====="
+          file build/AntForestPort-v3.3.0.dylib
+          xcrun --sdk iphoneos lipo -info build/AntForestPort-v3.3.0.dylib
+
+          echo "===== iOS 14 DYLIB ====="
+          file build/AntForestPort-v3.3.0-iOS14.dylib
+          xcrun --sdk iphoneos lipo -info build/AntForestPort-v3.3.0-iOS14.dylib
+
+          echo "===== BUILD VERIFICATION PASSED ====="
+
+      # 9. 上传编译产物
+      - name: Upload build artifacts
+        if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: AntForestPorti-dylib
+          name: AntForest-3.3.0-Dylibs
           path: |
-            AntForestTrollFools/build_out/*.dylib
-            AntForestTrollFools/build_out/cc_merged.log
-            AntForestTrollFools/build_out/nm_global_symbols.txt
-          if-no-files-found: warn
+            source/AntForestTrollFools-main/build/AntForestPort-v3.3.0.dylib
+            source/AntForestTrollFools-main/build/AntForestPort-v3.3.0-iOS14.dylib
+            source/AntForestTrollFools-main/build.log
+            source/AntForestTrollFools-main/test.log
+          if-no-files-found: error
+          compression-level: 6
+          retention-days: 14
