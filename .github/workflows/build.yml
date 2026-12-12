@@ -1,26 +1,129 @@
-- name: Checkout
-  uses: actions/checkout@v4
+name: Build AntForest 3.3.0
 
-- name: Unzip source
-  run: |
-    set -euo pipefail
-    test -f AntForest-3.3.0.zip
-    unzip -q -o AntForest-3.3.0.zip -d source
-    test -f source/Makefile
-    test -f source/PortEntry.m
+'on':
+  push:
+    branches:
+      - main
+  workflow_dispatch:
 
-- name: Build
-  working-directory: source
-  run: |
-    set -euo pipefail
-    make clean
-    make test
-    make
+jobs:
+  build:
+    runs-on: macos-latest
 
-- name: Verify dylibs
-  working-directory: source
-  run: |
-    set -euo pipefail
-    test -s build/AntForestPort-v3.3.0.dylib
-    test -s build/AntForestPort-v3.3.0-iOS14.dylib
-    file build/*.dylib
+    steps:
+      # 1. 获取仓库源码
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2. 检查并解压源码包（ZIP 根目录直接是工程根目录）
+      - name: Unzip source
+        run: |
+          set -euo pipefail
+
+          echo "Workspace: $GITHUB_WORKSPACE"
+          ls -lah
+          test -s ./AntForest-3.3.0.zip
+
+          mkdir -p source
+          unzip -q -o ./AntForest-3.3.0.zip -d source
+
+          test -s source/Makefile
+          test -s source/PortEntry.m
+          test -d source/antforest
+          test -d source/truebackground
+          test -d source/tests
+
+          echo "Source archive extracted successfully."
+
+      # 3. 检查 Xcode 和 iOS SDK
+      - name: Check build environment
+        run: |
+          set -euo pipefail
+
+          xcodebuild -version
+          xcode-select -p
+
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          test -d "$SDK"
+          echo "iOS SDK: $SDK"
+          xcrun --sdk iphoneos clang --version
+
+      # 4. 检查真后台源码及 Makefile 集成
+      - name: Check true background files
+        working-directory: source
+        run: |
+          set -euo pipefail
+
+          test -s truebackground/main.m
+          test -s truebackground/FloatingButtonWindow.m
+          test -s truebackground/FloatingButtonWindow.h
+          test -s truebackground/CustomToastView.m
+          test -s truebackground/CustomToastView.h
+          test -s truebackground/PrivateHeaders.h
+
+          grep -q 'truebackground/main.m' Makefile
+          grep -q 'truebackground/FloatingButtonWindow.m' Makefile
+          grep -q 'truebackground/CustomToastView.m' Makefile
+          grep -q -- '-framework AVFoundation' Makefile
+          grep -q -- '-framework UserNotifications' Makefile
+
+          echo "True background source checks passed."
+
+      # 5. 清理旧编译产物
+      - name: Clean previous builds
+        working-directory: source
+        run: |
+          set -euo pipefail
+          make clean
+
+      # 6. 执行源码测试
+      - name: Run source tests
+        working-directory: source
+        run: |
+          set -euo pipefail
+          set -o pipefail
+          make test 2>&1 | tee test.log
+          echo "All source tests passed."
+
+      # 7. 编译 iOS 15 和 iOS 14 版本
+      - name: Build dylibs
+        working-directory: source
+        run: |
+          set -euo pipefail
+          set -o pipefail
+
+          make 2>&1 | tee build.log
+
+          test -s build/AntForestPort-v3.3.0.dylib
+          test -s build/AntForestPort-v3.3.0-iOS14.dylib
+          echo "Both dylibs were generated successfully."
+
+      # 8. 检查编译产物
+      - name: Verify dylibs
+        working-directory: source
+        run: |
+          set -euo pipefail
+
+          echo "===== iOS 15 DYLIB ====="
+          file build/AntForestPort-v3.3.0.dylib
+          xcrun --sdk iphoneos lipo -info build/AntForestPort-v3.3.0.dylib
+
+          echo "===== iOS 14 DYLIB ====="
+          file build/AntForestPort-v3.3.0-iOS14.dylib
+          xcrun --sdk iphoneos lipo -info build/AntForestPort-v3.3.0-iOS14.dylib
+          echo "===== BUILD VERIFICATION PASSED ====="
+
+      # 9. 上传编译产物
+      - name: Upload build artifacts
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: AntForest-3.3.0-Dylibs
+          path: |
+            source/build/AntForestPort-v3.3.0.dylib
+            source/build/AntForestPort-v3.3.0-iOS14.dylib
+            source/build.log
+            source/test.log
+          if-no-files-found: error
+          compression-level: 6
+          retention-days: 14
