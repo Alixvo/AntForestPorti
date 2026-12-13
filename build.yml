@@ -1,0 +1,73 @@
+name: Build AntForestPort
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build AntForest v3.3.1
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check source archive
+        run: |
+          set -euo pipefail
+          test -f AntForest-3.3.1.zip || {
+            echo "::error::找不到仓库根目录下的 AntForest-3.3.1.zip"
+            exit 1
+          }
+
+      - name: Prepare build environment
+        run: |
+          set -euo pipefail
+          xcode-select -p
+          xcrun --sdk iphoneos --show-sdk-path
+          xcrun --find clang
+          xcrun --find lipo
+          mkdir -p source/AntForestTrollFools-main
+
+      - name: Extract source archive
+        run: |
+          set -euo pipefail
+          unzip -q -o AntForest-3.3.1.zip -d source/AntForestTrollFools-main
+          cd source/AntForestTrollFools-main
+          test -f Makefile
+          test -f PortEntry.m
+          test -f antforest/AntForestManager.m
+          test -d truebackground
+          test -d tests
+
+      - name: Run source tests
+        run: |
+          set -euo pipefail
+          cd source/AntForestTrollFools-main
+          make test
+
+      - name: Build AntForest dylibs
+        run: |
+          set -euo pipefail
+          cd source/AntForestTrollFools-main
+          make
+          test -s build/AntForest-3.3.1.dylib
+          test -s build/AntForest-3.3.1-iOS14.dylib
+          file build/AntForest-3.3.1*.dylib
+
+      - name: Upload build artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: AntForest-3.3.1
+          path: |
+            source/AntForestTrollFools-main/build/AntForest-3.3.1.dylib
+            source/AntForestTrollFools-main/build/AntForest-3.3.1-iOS14.dylib
+          if-no-files-found: warn
+          retention-days: 14
